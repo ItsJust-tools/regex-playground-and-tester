@@ -33,6 +33,22 @@ function restoreStyles(saved: SavedStyle[]) {
   }
 }
 
+/**
+ * Convert a blob to a data: URL. jsdom dropped URL.createObjectURL, and a
+ * FileReader only accepts blobs from its own realm, so go through arrayBuffer
+ * which works with both browser and Node/jsdom Blobs.
+ */
+async function blobToDataUrl(blob: Blob): Promise<string> {
+  const buf = await blob.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return `data:${blob.type || 'image/png'};base64,${btoa(binary)}`;
+}
+
 export async function renderToImage(
   element: HTMLElement,
   options: ExportOptions
@@ -112,10 +128,10 @@ export async function renderToImage(
     const canvas = document.createElement('canvas');
     const img = new Image();
 
+    img.src = await blobToDataUrl(blob);
     await new Promise<void>((resolve, reject) => {
       img.onload = () => resolve();
       img.onerror = () => reject(new Error('Failed to load image'));
-      img.src = URL.createObjectURL(blob);
     });
 
     canvas.width = img.naturalWidth;
@@ -125,7 +141,6 @@ export async function renderToImage(
       throw new Error('Failed to get canvas context');
     }
     ctx.drawImage(img, 0, 0);
-    URL.revokeObjectURL(img.src);
 
     return canvas;
   } finally {

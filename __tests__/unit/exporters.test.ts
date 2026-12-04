@@ -154,6 +154,40 @@ describe('exporters', () => {
       vi.stubGlobal('Image', originalImage);
     });
 
+    it('loads the blob via a data URL (jsdom 31 has no URL.createObjectURL)', async () => {
+      const el = document.createElement('div');
+      el.className = 'notepad-canvas';
+      Object.defineProperty(el, 'offsetWidth', { value: 300, writable: true });
+      document.body.appendChild(el);
+
+      toBlobMock.mockResolvedValue(new Blob(['fake-image'], { type: 'image/png' }));
+
+      let assignedSrc = '';
+      const originalImage = globalThis.Image;
+      vi.stubGlobal(
+        'Image',
+        class DataUrlImage {
+          onload: (() => void) | null = null;
+          onerror: (() => void) | null = null;
+          naturalWidth = 200;
+          naturalHeight = 100;
+          get src() {
+            return assignedSrc;
+          }
+          set src(value: string) {
+            assignedSrc = value;
+            queueMicrotask(() => this.onload?.());
+          }
+        }
+      );
+
+      await renderToImage(el, makeOptions({ allowSensitiveData: true }));
+
+      expect(assignedSrc).toMatch(/^data:image\/png;base64,/);
+
+      vi.stubGlobal('Image', originalImage);
+    });
+
     it('expands textarea to capture full scrolled content', async () => {
       const container = document.createElement('div');
       container.className = 'notepad-canvas';
