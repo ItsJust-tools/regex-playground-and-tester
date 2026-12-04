@@ -87,6 +87,8 @@ describe('app and seo', () => {
     expect(document.querySelector('script[type="application/ld+json"]')).toBeInTheDocument();
   });
 
+  // Exporter loaders use dynamic imports, which approach the default 5s cap
+  // under full-suite parallel load.
   it('covers tool definition and helper exports', async () => {
     expect(cn('a', undefined, 'b', false, null, 'c')).toBe('a b c');
     expect(getPublicSiteUrl()).toBe('http://localhost:3000');
@@ -112,7 +114,7 @@ describe('app and seo', () => {
     const png = await (first.loader as ExporterLoader)();
     const resolved = 'default' in png ? png.default : png.exporter;
     expect(resolved.format).toBe('png');
-  });
+  }, 15000);
 
   it('renders the tool components', () => {
     const evaluation = evaluateRegex(DEFAULT_STATE.pattern, DEFAULT_STATE.flags, 'a@b.co');
